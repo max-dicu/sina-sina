@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>THE SINA SINA RESTAURANT</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Nunito:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--gold:#f0c870;--dark:#1a0e08;--cream:#fff4e0;--red:#b8281a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#0a0604;font-family:Nunito,Arial,sans-serif;color:var(--cream);user-select:none;-webkit-user-select:none}
+#view canvas{display:block;width:100vw;height:100vh;touch-action:none}
+.hide{display:none!important}
+button{font-family:inherit;cursor:pointer}
+/* Titel */
+#title{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 40%,rgba(30,12,4,.25),rgba(10,4,2,.8));z-index:20;text-align:center;padding:20px}
+#title h1{font-family:'Playfair Display',Georgia,serif;font-weight:900;font-size:clamp(34px,8vw,92px);margin:0;line-height:1;color:var(--gold);text-shadow:0 0 30px rgba(255,170,60,.55),0 4px 0 #5a2a0a,0 8px 22px #000;letter-spacing:2px}
+#title h2{font-family:'Playfair Display',Georgia,serif;font-size:clamp(16px,3vw,28px);letter-spacing:10px;margin:8px 0 26px;color:#ffe0b0;text-shadow:0 2px 8px #000}
+#title .tb{display:flex;flex-direction:column;gap:10px;min-width:min(320px,80vw)}
+.btn{font-size:20px;font-weight:900;padding:13px 22px;border-radius:14px;border:2px solid var(--gold);background:linear-gradient(180deg,rgba(90,40,14,.95),rgba(40,16,6,.95));color:var(--cream);box-shadow:0 6px 18px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,220,160,.3);transition:transform .12s}
+.btn:hover{transform:translateY(-2px) scale(1.02);background:linear-gradient(180deg,rgba(130,60,20,.95),rgba(60,24,8,.95))}
+.btn.sec{font-size:16px;padding:9px 16px;border-color:#a8804a}
+#title .foot{position:absolute;bottom:14px;font-size:12px;opacity:.7}
+/* HUD */
+#hud{position:fixed;inset:0;pointer-events:none;z-index:10}
+#topbar{position:absolute;top:10px;left:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.pill{background:rgba(20,10,4,.78);border:1px solid rgba(240,200,112,.5);border-radius:12px;padding:6px 12px;font-weight:900;font-size:17px;backdrop-filter:blur(4px)}
+#rep{color:var(--gold);letter-spacing:1px}
+#hbtns{position:absolute;top:10px;right:10px;display:flex;gap:6px;pointer-events:auto}
+#hbtns button{background:rgba(20,10,4,.8);border:1px solid rgba(240,200,112,.6);color:var(--cream);border-radius:12px;padding:8px 12px;font-size:15px;font-weight:900}
+#tickets{position:absolute;top:56px;left:10px;display:flex;flex-direction:column;gap:6px;max-width:min(330px,60vw)}
+.tk{display:flex;gap:8px;align-items:center;background:linear-gradient(90deg,#fff8e8,#f0e0c0);color:#3a1a08;border-radius:8px;padding:6px 10px;box-shadow:0 3px 10px rgba(0,0,0,.4);font-size:14px;border-left:5px solid #3a8a2a}
+.tk.warn{border-left-color:#d8281a;animation:sh .4s infinite}
+.tk span{font-size:24px}.tk div{flex:1}.tk b{display:block;line-height:1.1}.tk i{display:block;height:5px;background:#3a8a2a;border-radius:3px;margin-top:4px;transition:width .3s}.tk.warn i{background:#d8281a}
+@keyframes sh{50%{transform:translateX(2px)}}
+#prompt{position:absolute;left:50%;bottom:16%;transform:translateX(-50%);background:rgba(20,10,4,.85);border:1px solid var(--gold);border-radius:12px;padding:8px 16px;font-size:17px;white-space:nowrap;display:none}
+#prompt b{display:inline-block;background:var(--gold);color:#2a1206;border-radius:6px;padding:0 8px;margin-right:6px}
+#held{position:absolute;right:12px;bottom:14px;background:rgba(20,10,4,.85);border:1px solid #a8804a;border-radius:12px;padding:8px 14px;font-weight:700;max-width:50vw;display:none}
+#clock{color:#ffe0b0}
+#toasts{position:fixed;top:60px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;z-index:30;pointer-events:none;align-items:center}
+.toast{background:rgba(20,10,4,.92);border:1px solid var(--gold);border-radius:12px;padding:9px 16px;font-size:15px;max-width:90vw;text-align:center;transition:opacity .5s,transform .5s}
+.toast.out{opacity:0;transform:translateY(-10px)}
+#banner{position:fixed;top:30%;left:0;right:0;text-align:center;font-family:'Playfair Display',Georgia,serif;font-size:clamp(28px,6vw,64px);font-weight:900;color:var(--gold);text-shadow:0 0 24px rgba(255,150,40,.6),0 4px 12px #000;opacity:0;pointer-events:none;z-index:25}
+#banner small{display:block;font-family:Nunito,Arial;font-size:clamp(14px,2.4vw,22px);color:var(--cream);font-weight:700}
+#banner.on{animation:bn 3.6s forwards}@keyframes bn{0%{opacity:0;transform:scale(.8)}12%{opacity:1;transform:scale(1)}80%{opacity:1}100%{opacity:0}}
+#bubbles{position:fixed;inset:0;pointer-events:none;z-index:9;overflow:hidden}
+.bubble{position:absolute;transform:translate(-50%,-100%);background:#fffaf0;color:#2a1406;border-radius:14px;padding:6px 11px;font-size:14px;box-shadow:0 4px 12px rgba(0,0,0,.45);white-space:nowrap;max-width:260px;white-space:normal;text-align:center;border:2px solid #e8c890}
+.bubble.angry{border-color:#d8281a;background:#ffe8e0}
+.bubble::after{content:'';position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);border:8px solid transparent;border-top-color:#fffaf0;border-bottom:0}
+.float{position:absolute;transform:translate(-50%,-50%);color:#ffe070;font-weight:900;font-size:20px;text-shadow:0 2px 6px #000;white-space:nowrap}
+.float small{font-size:12px;color:#fff}
+.prog{position:absolute;transform:translate(-50%,-50%);width:56px;height:9px;background:rgba(0,0,0,.6);border-radius:6px;overflow:hidden;border:1px solid #fff8}
+.prog i{display:block;height:100%;background:#f0c040;transition:width .1s}.prog.done i{background:#3ad83a}.prog.hot i{background:#ff8a20}.prog.burnt i{background:#1a1a1a}.prog.done{box-shadow:0 0 10px #3ad83a}.prog.hot{box-shadow:0 0 12px #ff6a00;animation:sh .3s infinite}
+/* Modale */
+.modal{position:fixed;inset:0;background:rgba(8,4,2,.72);display:flex;align-items:center;justify-content:center;z-index:40;padding:12px}
+.panel{background:linear-gradient(180deg,#2e1a0e,#1a0e06);border:2px solid var(--gold);border-radius:18px;max-width:min(920px,96vw);max-height:90vh;overflow:auto;padding:16px 18px;box-shadow:0 20px 60px #000;position:relative;width:100%}
+.panel h2{font-family:'Playfair Display',Georgia,serif;color:var(--gold);margin:0 0 10px;font-size:28px}
+.x{position:absolute;top:10px;right:12px;font-size:22px;background:none;border:2px solid #a8804a;color:var(--cream);border-radius:10px;width:40px;height:40px}
+.pg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.pg button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;background:#3a2412;border:1px solid #8a6a3a;border-radius:10px;padding:9px;color:var(--cream);font-weight:900;font-size:15px;text-align:left}
+.pg button:hover{background:#5a3818}.pg small{font-weight:400;font-size:12px;opacity:.85}
+.sw{width:18px;height:18px;border-radius:50%;display:inline-block;border:2px solid #0006;margin-bottom:3px}
+.bk{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:9px}
+.rc{background:#2a1608;border:1px solid #6a4a2a;border-radius:12px;padding:10px;opacity:.75}.rc.have{opacity:1;border-color:var(--gold);background:#3a2210}
+.rt{display:flex;justify-content:space-between;gap:6px;font-size:15px}.rt span{color:var(--gold);white-space:nowrap}.ri{font-size:12px;opacity:.8;margin:3px 0 6px}.rx{display:flex;flex-wrap:wrap;gap:4px}
+.chip{background:#5a3a1a;border-radius:8px;padding:2px 7px;font-size:12px}.chip i{font-style:normal}.rs{font-size:11px;opacity:.7;margin-top:5px}
+.rc button,.si button{margin-top:7px;background:var(--gold);color:#2a1206;border:0;border-radius:8px;padding:6px 10px;font-weight:900}
+button:disabled{opacity:.45;cursor:not-allowed}
+.sh h3{color:var(--gold);margin:12px 0 6px;font-size:18px}.si{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#2a1608;border:1px solid #6a4a2a;border-radius:10px;padding:9px 12px;margin-bottom:6px}.si small{display:block;opacity:.8;font-size:12px}.si.own{border-color:#3a8a2a}.lk{font-size:12px;opacity:.7}
+.de-grid{display:grid;grid-template-columns:1fr auto;gap:6px 20px;font-size:18px;margin:10px 0}.gold{color:var(--gold)}.hint{opacity:.8;font-size:14px}
+.qs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 14px}.qs button{background:#3a2412;border:1px solid #8a6a3a;color:var(--cream);border-radius:10px;padding:8px 12px;font-weight:900}.qs button.on{background:var(--gold);color:#2a1206}
+label{display:block;margin:8px 0}input[type=range]{width:100%}
+/* Touch */
+#touch{position:fixed;inset:0;pointer-events:none;z-index:11}
+#joy{position:absolute;width:120px;height:120px;border-radius:50%;background:rgba(255,240,220,.12);border:2px solid rgba(255,240,220,.4);display:none}#joy.on{display:block}
+#joyK{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:rgba(240,200,112,.6)}
+.tbt{position:absolute;pointer-events:auto;width:66px;height:66px;border-radius:50%;border:2px solid var(--gold);background:rgba(40,16,6,.75);color:var(--cream);font-size:22px;font-weight:900}
+#tUse{right:20px;bottom:90px;width:86px;height:86px;font-size:28px}#tDrop{right:118px;bottom:40px}#tCam{right:20px;bottom:186px;width:54px;height:54px;font-size:18px}#tBook{left:14px;bottom:20px;width:54px;height:54px;font-size:20px}#tShop{left:76px;bottom:20px;width:54px;height:54px;font-size:20px}#tPause{display:none}
+@media (max-width:700px){.pill{font-size:14px;padding:5px 9px}#hbtns button{padding:6px 9px;font-size:13px}#prompt{font-size:14px;bottom:24%}}
+</style>
+</head>
+<body>
+<div id="view"></div>
+<div id="bubbles"></div>
+<div id="title"><h1>THE SINA SINA</h1><h2>RESTAURANT</h2><div class="tb"><button class="btn" id="tCont">▶ Weiterspielen</button><button class="btn" id="tNew">✚ Neues Spiel</button><button class="btn sec" id="tSet">⚙️ Einstellungen</button><button class="btn sec" id="tCred">✦ Credits</button></div><div class="foot">MD Studios · Maxi D. Studio</div></div>
+<div id="hud" class="hide"><div id="topbar"><div class="pill" id="dayN">Tag 1</div><div class="pill" id="clock">🕐 11:00</div><div class="pill" id="money">0 🪙</div><div class="pill" id="rep">☆☆☆☆☆</div></div>
+<div id="hbtns"><button id="hBook">📖 Rezepte</button><button id="hShop">🏗️ Laden</button><button id="hPause">⏸</button></div><div id="tickets"></div><div id="prompt"></div><div id="held"></div></div>
+<div id="toasts"></div><div id="banner"></div>
+<div id="touch" class="hide"><div id="joy"><div id="joyK"></div></div><button class="tbt" id="tUse">✋</button><button class="tbt" id="tDrop">?</button><button class="tbt" id="tCam">🎥</button><button class="tbt" id="tBook">📖</button><button class="tbt" id="tShop">🏗️</button><button class="tbt" id="tPause">⏸</button></div>
+<div id="pantry" class="modal hide"><div class="panel"><button class="x" data-close="pantry">✕</button><h2>🧊 Vorrat</h2><p class="hint">Wähle eine Zutat. Nur Zutaten für deine Rezepte sind hier.</p><div class="pg"></div></div></div>
+<div id="book" class="modal hide"><div class="panel"><button class="x" data-close="book">✕</button><h2>📖 Rezeptbuch <small id="bookCount" style="font-size:15px;color:#ffe0b0"></small></h2><p class="hint">Teller oder Schale holen → auf die Kochinsel stellen → verarbeitete Zutaten drauflegen. Pizza &amp; Aufläufe danach in den Ofen. Neue Rezepte kannst du kaufen – oder selbst entdecken!</p><div class="bk"></div></div></div>
+<div id="shop" class="modal hide"><div class="panel"><button class="x" data-close="shop">✕</button><h2>🏗️ Laden &amp; Ausbau</h2><div class="sh"></div></div></div>
+<div id="dayEnd" class="modal hide"><div class="panel" style="max-width:520px"><div class="de-body"></div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn" id="deNext">▶ Nächster Tag</button><button class="btn sec" id="deShop">🏗️ Laden</button></div></div></div>
+<div id="pause" class="modal hide"><div class="panel" style="max-width:380px;text-align:center"><h2>Pause</h2><div style="display:flex;flex-direction:column;gap:8px"><button class="btn" id="pResume">▶ Weiter</button><button class="btn sec" id="pSettings">⚙️ Einstellungen</button><button class="btn sec" id="pTitle">🏠 Speichern &amp; Titel</button></div><p class="hint" style="margin-top:12px">WASD laufen · Maus ziehen = Kamera · Mausrad = Zoom · E benutzen · Tab Draufsicht · B Rezepte · L Laden · Shift rennen</p></div></div>
+<div id="settings" class="modal hide" style="z-index:50"><div class="panel" style="max-width:520px"><button class="x" id="sClose">✕</button><h2>⚙️ Einstellungen</h2><b>Grafik</b> <small id="qInfo" style="opacity:.8"></small><div class="qs"></div><label>Lautstärke <input id="sVol" type="range" min="0" max="1" step=".05"></label><label>Musik <input id="sMus" type="range" min="0" max="1" step=".05"></label><p class="hint">Niedrig/Mittel/Hoch/Ultra ändern Auflösung, Schatten, Bloom, Kantenglättung und Umgebungsverdeckung. 4K Cinematic rendert intern mit 3840 Pixeln Breite, wenn die Grafikkarte das schafft. „Automatisch“ misst die Bildrate und passt sich an.</p></div></div>
+<div id="credits" class="modal hide" style="z-index:50"><div class="panel" style="max-width:480px;text-align:center"><button class="x" id="cClose">✕</button><h2>Credits</h2><p><b>Idee &amp; Universum:</b> Maxi D.<br><b>Studio:</b> MD Studios</p><p>Mit Walrossen, Pusha, Masik, Nina, der Backrooms-Oma, Ruslan, Viktor, Richard, Daniel, Carolina, ihren Aliens und dem Verschlucker.</p><p class="hint">Gebaut mit three.js. Alle Modelle, Texturen und Klänge werden im Browser erzeugt.</p></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/FXAAShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/SSAOShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/math/SimplexNoise.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/SSAOPass.js"></script>
+<script src="js/apo.js?v=1"></script><script src="js/chars.js?v=1"></script><script src="js/monsters.js?v=1"></script>
+<script src="js/data.js?v=1"></script><script src="js/world.js?v=1"></script><script src="js/food.js?v=1"></script><script src="js/actors.js?v=1"></script><script src="js/main.js?v=1"></script>
+<script src="feste.js?v=1"></script><script>try{FESTE.start({menu:'#title'})}catch(e){}</script>
+</body>
+</html>
