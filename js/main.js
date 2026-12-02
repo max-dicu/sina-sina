@@ -63,7 +63,13 @@
   addEventListener('keydown', (e) => { if (e.target && /INPUT/.test(e.target.tagName)) return; K[e.code] = true; au(); if (e.repeat) { if (e.code === 'KeyE') useEdge = true; return; } if (e.code === 'KeyE' || e.code === 'Space') useEdge = true; if (S.state !== 'play') { if (e.code === 'Escape' && S.state === 'pause') togglePause(); return; } if (e.code === 'Tab') { e.preventDefault(); S.cam.top = !S.cam.top; } if (e.code === 'KeyB') openBook(); if (e.code === 'KeyL') openShop(); if (e.code === 'Escape') togglePause(); if (e.code === 'KeyQ') dropHeld(); });
   addEventListener('keyup', (e) => { K[e.code] = false; });
   renderer.domElement.addEventListener('mousedown', (e) => { mouseDrag = { x: e.clientX, y: e.clientY }; au(); }); addEventListener('mouseup', () => { mouseDrag = null; });
-  addEventListener('mousemove', (e) => { if (!mouseDrag) return; S.cam.yaw -= (e.clientX - mouseDrag.x) * .006; S.cam.pitch = clamp(S.cam.pitch + (e.clientY - mouseDrag.y) * .004, .12, 1.35); mouseDrag.x = e.clientX; mouseDrag.y = e.clientY; });
+  // Shiftlock: im Spiel ist die Maus automatisch gesperrt; Shift schaltet ihn aus/ein, Rennen mit Strg
+  let slock = false, slWant = true; const slI = document.createElement('div'); slI.className = 'pill'; slI.style.cssText = 'position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:12;font-size:13px;pointer-events:none;display:none'; slI.textContent = '🔒 Shiftlock an · Shift = aus · Strg = rennen · Esc = Maus frei'; document.body.appendChild(slI);
+  const lockMouse = () => { if (!isTouch && slWant && !slock && S.state === 'play') try { renderer.domElement.requestPointerLock(); } catch (e) { /* egal */ } };
+  document.addEventListener('pointerlockchange', () => { slock = document.pointerLockElement === renderer.domElement; slI.style.display = slock ? 'block' : 'none'; });
+  renderer.domElement.addEventListener('click', () => lockMouse());
+  addEventListener('keydown', (e) => { if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && !e.repeat && S.state === 'play' && !isTouch) { slWant = !slock; if (slock) document.exitPointerLock(); else lockMouse(); } });
+  addEventListener('mousemove', (e) => { if (slock && S.state === 'play') { S.cam.yaw -= e.movementX * .0032; S.cam.pitch = clamp(S.cam.pitch + e.movementY * .0026, .12, 1.35); return; } if (!mouseDrag) return; S.cam.yaw -= (e.clientX - mouseDrag.x) * .006; S.cam.pitch = clamp(S.cam.pitch + (e.clientY - mouseDrag.y) * .004, .12, 1.35); mouseDrag.x = e.clientX; mouseDrag.y = e.clientY; });
   renderer.domElement.addEventListener('wheel', (e) => { S.cam.dist = clamp(S.cam.dist + e.deltaY * .006, 2.6, 14); e.preventDefault(); }, { passive: false });
   // Touch: Joystick links, Kamera ziehen rechts
   const TJ = { id: null, x: 0, y: 0, dx: 0, dy: 0 }, TC = { id: null, x: 0, y: 0 };
@@ -182,7 +188,7 @@
     if (e.id === 'oma') { if (spawnCustomer('nina2', { appear: true })) banner('🧟‍♀️ …SIE IST EINFACH DA', 'Die Backrooms-Oma sitzt plötzlich am Tisch.'); } } }
   function endDay() { S.open = false; const st = S.todayStats; const left = S.cust.filter((c) => c.state !== 'leave').length; if (left) { /* letzte Gäste dürfen noch essen */ }
     S.state = 'dayend'; const m = $('dayEnd'); m.querySelector('.de-body').innerHTML = `<h2>Feierabend – Tag ${SV.day}</h2><div class="de-grid"><div>Einnahmen</div><b>${fmt(st.earned)} 🪙</b><div>Trinkgeld</div><b>${fmt(st.tips)} 🪙</b><div>Einkauf Zutaten</div><b>−${fmt(st.spent)} 🪙</b><div>Bediente Gäste</div><b>${st.served}</b><div>Verärgerte Gäste</div><b>${st.angry}</b><div>Ruf</div><b class="gold">${stars(SV.rep)} (${SV.rep.toFixed(1)})</b></div><p class="hint">${SV.rep >= 5 ? 'Bestnote! Alle Gäste kommen.' : 'Neue Gäste kommen ab mehr Sternen: ' + SS.CUST_ORDER.filter((k) => SS.CUST_REP[k] > SV.rep).slice(0, 3).map((k) => EMO[k] + ' ' + SS.CUST[k].n + ' (' + SS.CUST_REP[k] + '★)').join(', ')}</p>`; m.classList.remove('hide'); SV.day++; save(); }
-  $('deNext').onclick = () => { $('dayEnd').classList.add('hide'); for (const c of [...S.cust]) { scene.remove(c.A.g); if (c.bubble) c.bubble.remove(); if (c.dishMesh) scene.remove(c.dishMesh); } S.cust = []; for (const t of W.tables) for (const s of t.seats) { s.cust = null; s.res = false; } S.state = 'play'; startDay(); };
+  $('deNext').onclick = () => { $('dayEnd').classList.add('hide'); setTimeout(lockMouse, 0); for (const c of [...S.cust]) { scene.remove(c.A.g); if (c.bubble) c.bubble.remove(); if (c.dishMesh) scene.remove(c.dishMesh); } S.cust = []; for (const t of W.tables) for (const s of t.seats) { s.cust = null; s.res = false; } S.state = 'play'; startDay(); lockMouse(); };
   $('deShop').onclick = () => openShop();
   // ================= Vorrat (Zutaten holen) =================
   function unlockedIngs() { const set = new Set(); for (const id of SV.rec) for (const i of SS.REC_BY[id].need) set.add(i); for (const c of S.cust) if (c.weird) c.weird.forEach((i) => set.add(i)); return SS.ING.filter((i) => set.has(i.id)); }
@@ -203,10 +209,10 @@
     if (id.startsWith('tisch')) W.addTable('t' + id.slice(5)); if (['pflanzen', 'bilder', 'lichterkette', 'aquarium'].includes(id)) W.applyDecor(); if (id === 'grill2') W.grill2At(); if (id === 'fritteuse2') { const f = W.stations.find((q) => q.type === 'fryer'); if (f) { W.stations.push(Object.assign({}, f, { x: 1.55, item: null, prog: 0, meshG: null })); } } if (id === 'boden2') W.setFloor('parkett2'); if (id === 'wand2') W.setWalls('tapete'); if (id === 'terrasse' || id === 'lounge') { W.applyExpansions(); W.sideCol(); ach('ausbau'); banner('🏗️ AUSBAU FERTIG', s.n); } if (id === 'ofen2' && W.ovenMesh) W.ovenMesh.children[0].material = SS.mat('ziegel');
     save(); updateHUD(); openShop(); }
   // ================= Modale =================
-  function openModal(id) { $(id).classList.remove('hide'); if (S.state === 'play') { S.prev = 'play'; S.state = 'modal'; } }
-  function closeModal(id) { $(id).classList.add('hide'); if (S.state === 'modal') S.state = 'play'; }
+  function openModal(id) { try { document.exitPointerLock(); } catch (e) { /* egal */ } $(id).classList.remove('hide'); if (S.state === 'play') { S.prev = 'play'; S.state = 'modal'; } }
+  function closeModal(id) { $(id).classList.add('hide'); if (S.state === 'modal') S.state = 'play'; lockMouse(); }
   document.querySelectorAll('[data-close]').forEach((b) => b.onclick = () => closeModal(b.dataset.close));
-  function togglePause() { if (S.state === 'play') { S.state = 'pause'; $('pause').classList.remove('hide'); } else if (S.state === 'pause') { S.state = 'play'; $('pause').classList.add('hide'); } }
+  function togglePause() { if (S.state === 'play') { S.state = 'pause'; $('pause').classList.remove('hide'); try { document.exitPointerLock(); } catch (e) { /* egal */ } } else if (S.state === 'pause') { S.state = 'play'; $('pause').classList.add('hide'); lockMouse(); } }
   $('pResume').onclick = togglePause; $('pSettings').onclick = () => openSettings(); $('pTitle').onclick = () => { save(); location.reload(); };
   $('hBook').onclick = () => openBook(); $('hShop').onclick = () => openShop(); $('hPause').onclick = () => togglePause();
   // Einstellungen (echte Grafik-Stufen)
@@ -218,7 +224,7 @@
   $('tNew').onclick = () => { if (hasSave() && !confirm('Neues Spiel starten? Dein Fortschritt wird gelöscht.')) return; SV = fresh(); save(); location.reload(); };
   $('tCont').onclick = () => startPlay(); $('tCont').style.display = hasSave() ? '' : 'none'; if (!hasSave()) $('tNew').textContent = '▶ Neues Spiel'; $('tNew').onclick = hasSave() ? $('tNew').onclick : () => { save(); startPlay(); };
   $('tSet').onclick = () => openSettings(); $('tCred').onclick = () => $('credits').classList.remove('hide'); $('cClose').onclick = () => $('credits').classList.add('hide');
-  function startPlay() { au(); for (const c of S.demo || []) { scene.remove(c.A.g); c.seat.res = false; } S.demo = []; $('title').classList.add('hide'); $('hud').classList.remove('hide'); S.state = 'play'; startDay(); if (SV.day === 1 && SV.served === 0) setTimeout(() => toast('👨‍🍳 <b>So geht’s:</b> WASD laufen · Maus ziehen = Kamera · <b>E</b> benutzen · Q ablegen-Hilfe · Tab Draufsicht · B Rezepte · L Laden', 9), 1500); }
+  function startPlay() { au(); for (const c of S.demo || []) { scene.remove(c.A.g); c.seat.res = false; } S.demo = []; $('title').classList.add('hide'); $('hud').classList.remove('hide'); S.state = 'play'; startDay(); lockMouse(); if (SV.day === 1 && SV.served === 0) setTimeout(() => toast('👨‍🍳 <b>So geht’s:</b> WASD laufen · Maus = Kamera (Shiftlock, Shift schaltet um) · <b>E</b> benutzen · Strg rennen · Tab Draufsicht · B Rezepte · L Laden', 9), 1500); }
   // ================= HUD =================
   function updateHUD() { $('money').textContent = fmt(SV.money) + ' 🪙'; $('rep').textContent = stars(SV.rep); $('dayN').textContent = 'Tag ' + SV.day; }
   function updateTickets() { const list = S.cust.filter((c) => c.state === 'wait'); $('tickets').innerHTML = list.map((c) => { const tk = ticketFor(c); const k = clamp(c.patience / c.pat0, 0, 1); return `<div class="tk ${k < .3 ? 'warn' : ''}"><span>${EMO[c.kind]}</span><div><b>${tk.n}</b><i style="width:${k * 100}%"></i></div></div>`; }).join(''); }
@@ -229,11 +235,11 @@
   function frame(now) { requestAnimationFrame(frame); const dt = Math.min(.05, (now - last) / 1000); last = now; S.t += dt; autoTune(dt);
     if (S.state === 'play') { // Spieler
       let mx = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0) + TJ.dx, mz = (K.KeyS || K.ArrowDown ? 1 : 0) - (K.KeyW || K.ArrowUp ? 1 : 0) + TJ.dy; const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
-      const cy = S.cam.top ? Math.PI : S.cam.yaw, fx = -Math.sin(cy), fz = -Math.cos(cy), rx = Math.cos(cy), rz = -Math.sin(cy); const sp = (K.ShiftLeft ? 5.2 : 3.6); const vx = (rx * mx - fx * mz) * sp, vz = (rz * mx - fz * mz) * sp;
-      P.vx = lerp(P.vx, vx, Math.min(1, dt * 12)); P.vz = lerp(P.vz, vz, Math.min(1, dt * 12)); const moving = Math.hypot(P.vx, P.vz) > .3; P.x += P.vx * dt; P.z += P.vz * dt; if (moving) P.yaw = Math.atan2(P.vx, P.vz);
+      const cy = S.cam.top ? Math.PI : S.cam.yaw, fx = -Math.sin(cy), fz = -Math.cos(cy), rx = Math.cos(cy), rz = -Math.sin(cy); const runK = K.ControlLeft || K.ControlRight || (!slock && K.ShiftLeft); const sp = (runK ? 5.2 : 3.6); const vx = (rx * mx - fx * mz) * sp, vz = (rz * mx - fz * mz) * sp;
+      P.vx = lerp(P.vx, vx, Math.min(1, dt * 12)); P.vz = lerp(P.vz, vz, Math.min(1, dt * 12)); const moving = Math.hypot(P.vx, P.vz) > .3; P.x += P.vx * dt; P.z += P.vz * dt; if (slock && !S.cam.top) P.yaw = S.cam.yaw + Math.PI; else if (moving) P.yaw = Math.atan2(P.vx, P.vz);
       for (const c of W.colliders) { const cx = clamp(P.x, c.x0, c.x1), cz = clamp(P.z, c.z0, c.z1), dx = P.x - cx, dz = P.z - cz, d = Math.hypot(dx, dz); if (d < .32 && d > 1e-6) { P.x = cx + dx / d * .32; P.z = cz + dz / d * .32; } else if (d <= 1e-6) { P.z += .02; } }
       P.x = clamp(P.x, SV.up.lounge ? -19.7 : -9.7, SV.up.terrasse ? 19.7 : 9.7); P.z = clamp(P.z, -7.7, 7.7);
-      chef.anim(moving ? (K.ShiftLeft ? 'run' : 'walk') : 'idle', dt, moving ? 1.2 : 1); if (P.chop > 0) { P.chop -= dt; chef.arms[1].a.rotation.x = -1.3 + Math.sin(P.chop * 40) * .5; chef.arms[1].e.rotation.x = -.8; } if (S.held) { chef.arms.forEach((a) => { a.a.rotation.x = -1.2; a.e.rotation.x = -.5; }); }
+      chef.anim(moving ? (runK ? 'run' : 'walk') : 'idle', dt, moving ? 1.2 : 1); if (P.chop > 0) { P.chop -= dt; chef.arms[1].a.rotation.x = -1.3 + Math.sin(P.chop * 40) * .5; chef.arms[1].e.rotation.x = -.8; } if (S.held) { chef.arms.forEach((a) => { a.a.rotation.x = -1.2; a.e.rotation.x = -.5; }); }
       if (moving && Math.random() < dt * 4) SND.step();
       // Interaktion
       const st = nearestStation(), seat = nearestSeat(); let prompt = null, act = null;
