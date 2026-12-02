@@ -269,7 +269,10 @@
     W.ceil.visible = !(S.cam.top && S.state !== 'title'); if (W.sign) W.sign.visible = true;
     if (S.state === 'title') { const a = S.t * .08; camera.position.set(Math.sin(a) * 5.5, 2.4, 3.2 + Math.cos(a) * 3.2); camera.lookAt(0, 1.1, 2.4); }
     else if (S.cam.top) { camera.position.lerp(V(P.x, 13, P.z + 6), Math.min(1, dt * 4)); camera.lookAt(P.x, 0, P.z); }
-    else { const d = S.cam.dist, p = S.cam.pitch, y = S.cam.yaw; const want = V(P.x + Math.sin(y) * Math.cos(p) * d, 1.2 + Math.sin(p) * d, P.z + Math.cos(y) * Math.cos(p) * d); want.y = Math.min(want.y, 3.3); camera.position.lerp(want, Math.min(1, dt * 8)); camera.lookAt(P.x, 1.1, P.z); }
+    else { const d = S.cam.dist, p = S.cam.pitch, y = S.cam.yaw; const want = V(P.x + Math.sin(y) * Math.cos(p) * d, 1.2 + Math.sin(p) * d, P.z + Math.cos(y) * Math.cos(p) * d); want.y = Math.min(want.y, 3.3);
+      // Kamera darf nicht hinter/in die Wände (sonst sieht man nur eine grelle Wand)
+      { const hx = P.x, hz = P.z, x0 = SV.up.lounge ? -19.55 : -9.55, x1 = SV.up.terrasse ? 19.55 : 9.55, z0 = -7.55, z1 = 7.55; let k = 1; if (want.x > x1) k = Math.min(k, (x1 - hx) / (want.x - hx)); if (want.x < x0) k = Math.min(k, (x0 - hx) / (want.x - hx)); if (want.z > z1) k = Math.min(k, (z1 - hz) / (want.z - hz)); if (want.z < z0) k = Math.min(k, (z0 - hz) / (want.z - hz)); k = clamp(k, 0, 1); if (k < 1) { want.x = hx + (want.x - hx) * k; want.z = hz + (want.z - hz) * k; want.y = Math.min(3.3, want.y + (1 - k) * 1.6); } }
+      camera.position.lerp(want, Math.min(1, dt * 8)); camera.lookAt(P.x, 1.1, P.z); }
     composer ? composer.render() : renderer.render(scene, camera); }
   updateHUD(); updateHeldUI(); requestAnimationFrame(frame);
   if (DEBUG) window.SSD = { S, SV, P, W, scene, camera, renderer, startPlay, spawnCustomer, setHeld, useStation, applyQuality, trySeat, buy, endDay, get composer() { return composer; } };
