@@ -4,7 +4,7 @@
   const T = THREE, SS = window.SS, $ = (id) => document.getElementById(id);
   const V = (x, y, z) => new T.Vector3(x, y, z), R = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, k) => a + (b - a) * k, pick = (a) => a[Math.floor(Math.random() * a.length)];
   const ease = (k) => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
-  const isTouch = matchMedia('(pointer:coarse)').matches; const DEBUG = /debug/.test(location.search);
+  const isTouch = (matchMedia('(pointer:coarse)').matches || (navigator.maxTouchPoints > 1 && /Macintosh|iPad/.test(navigator.userAgent))); const DEBUG = /debug/.test(location.search);
   // ================= Speicherstand =================
   const KEY = 'sinasina-v1';
   const fresh = () => ({ v: 1, money: 120, rep: 1.0, day: 1, rec: SS.REC.filter((r) => r.start).map((r) => r.id), disc: [], up: {}, served: 0, seen: {}, ach: {}, earned: 0, set: { q: 'auto', vol: .8, music: .5 }, perfectRun: 0 });
