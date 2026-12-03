@@ -21,7 +21,7 @@
       case 'holz': { const t = pbr('holz', 256, 256, (g, w, h) => { g.fillStyle = '#7a4a2a'; g.fillRect(0, 0, w, h); for (let i = 0; i < 60; i++) { g.strokeStyle = `rgba(40,20,8,${.15 + Math.random() * .25})`; g.lineWidth = 1 + Math.random() * 2; g.beginPath(); const y = Math.random() * h; g.moveTo(0, y); g.bezierCurveTo(w * .3, y + R(-8, 8), w * .7, y + R(-8, 8), w, y); g.stroke(); } noise(g, w, h, 2000, .05); }, { rep: [1, 1], bump: 2 }); m = S({ map: t.map, normalMap: t.normalMap, roughness: .5 }); break; }
       case 'holzDunkel': m = SS.mat('holz').clone(); m.color = new T.Color(0x6a4a3a); break;
       case 'marmor': { const t = pbr('marmor', 256, 256, (g, w, h) => { g.fillStyle = '#e8e6e0'; g.fillRect(0, 0, w, h); for (let i = 0; i < 26; i++) { g.strokeStyle = `rgba(120,120,130,${.1 + Math.random() * .3})`; g.lineWidth = Math.random() * 2; g.beginPath(); let x = Math.random() * w, y = Math.random() * h; g.moveTo(x, y); for (let k = 0; k < 8; k++) { x += R(-30, 30); y += R(-30, 30); g.lineTo(x, y); } g.stroke(); } }, { rep: [2, 1], bump: .6 }); m = S({ map: t.map, normalMap: t.normalMap, roughness: .15 }); break; }
-      case 'stahl': { const t = pbr('stahl', 256, 256, (g, w, h) => { for (let y = 0; y < h; y++) { const l = 170 + Math.random() * 40; g.fillStyle = `rgb(${l},${l + 2},${l + 6})`; g.fillRect(0, y, w, 1); } }, { rep: [1, 1], bump: .8 }); m = S({ map: t.map, normalMap: t.normalMap, roughness: .32, metalness: .7, color: 0xe8ecf0 }); break; }
+      case 'stahl': { const t = pbr('stahl', 256, 256, (g, w, h) => { for (let y = 0; y < h; y++) { const l = 192 + Math.random() * 10; g.fillStyle = `rgb(${l},${l + 2},${l + 6})`; g.fillRect(0, y, w, 1); } }, { rep: [1, 1], bump: .12 }); m = S({ map: t.map, normalMap: t.normalMap, roughness: .32, metalness: .7, color: 0xe8ecf0 }); break; }
       case 'stahlDunkel': m = new T.MeshStandardMaterial({ color: 0x2a2c30, roughness: .45, metalness: .8 }); break;
       case 'ziegel': { const t = pbr('ziegel', 256, 256, (g, w, h) => { g.fillStyle = '#6a5a50'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 32) for (let x = (y / 32 % 2) * 32; x < w + 64; x += 64) { const l = 120 + Math.random() * 40; g.fillStyle = `rgb(${l + 40},${l - 20},${l - 40})`; g.fillRect(x - 64 + 3, y + 3, 58, 26); } noise(g, w, h, 3000, .08); }, { rep: [8, 3], bump: 4 }); m = S({ map: t.map, normalMap: t.normalMap, roughness: .85 }); break; }
       case 'asphalt': { const t = pbr('asphalt', 256, 256, (g, w, h) => { g.fillStyle = '#3a3c40'; g.fillRect(0, 0, w, h); noise(g, w, h, 12000, .12); }, { rep: [20, 6], bump: 2 }); m = S({ map: t.map, normalMap: t.normalMap, roughness: .9 }); break; }
@@ -77,7 +77,7 @@
     const st2 = (type, x, z, o) => { const s = Object.assign({ type, x, z, items: [], prog: 0, slots: 1 }, o || {}); W.stations.push(s); return s; };
     const counter = (x, z, w, d) => { box(root, w, .9, d, 'stahl', x, .45, z); box(root, w + .02, .05, d + .02, 'stahl', x, .925, z); col(x - w / 2, z - d / 2, x + w / 2, z + d / 2); };
     counter(-1.2, -7.4, 17.6, .9); // hintere Arbeitsreihe
-    counter(0, -4.4, 8.4, 1.2); // Kochinsel (Anrichten)
+    counter(0, -5.4, 8.4, 1.1); // Kochinsel (Anrichten) – hinter dir, wenn du am Band stehst
     // Kühlschrank / Vorrat
     { const g = new T.Group(); g.position.set(-9.2, 0, -7.3); root.add(g); box(g, 1.2, 2.2, .9, 'stahl', 0, 1.1, 0); box(g, .04, .9, .06, 'stahlDunkel', .45, 1.4, .47); box(g, 1.18, .02, .02, 'stahlDunkel', 0, 1.0, .46, { noShadow: true }); col(-9.8, -7.8, -8.6, -6.8); const s = st2('fridge', -9.2, -6.6); s.mesh = g; W.fridgeMesh = g; }
     // Regal mit Zutaten (Deko) über der Arbeitsfläche
@@ -100,7 +100,7 @@
     // Mülleimer
     { const g = new T.Group(); g.position.set(7.0, 0, -7.25); root.add(g); cyl(g, .25, .22, .7, 'stahlDunkel', 0, .35, 0, 16); cyl(g, .27, .27, .04, 'stahl', 0, .72, 0, 16); st2('trash', 7.0, -7.0); }
     // Anrichte-Plätze auf der Kochinsel (Teller abstellen, belegen)
-    for (const x of [-3, -1, 1, 3]) { box(root, .5, .01, .5, new T.MeshStandardMaterial({ color: 0x8a8e94, roughness: .3, metalness: .5 }), x, .955, -4.4, { noShadow: true }); st2('assemble', x, -4.4, { y: .96 }); }
+    for (const x of [-3, -1, 1, 3]) { box(root, .5, .01, .5, new T.MeshStandardMaterial({ color: 0x8a8e94, roughness: .3, metalness: .5 }), x, .955, -5.4, { noShadow: true }); st2('assemble', x, -5.4, { y: .96 }); }
     // Lampen Küche (kühler)
     for (const x of [-5, 0, 5]) { box(root, 1.4, .06, .2, new T.MeshBasicMaterial({ color: 0xfaf6ee }), x, H - .05, -5, { noShadow: true }); }
     // Kasse am Eingang

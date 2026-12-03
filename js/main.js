@@ -103,6 +103,7 @@
   function lookTarget() { const eye = camera.position, f = camFwd(); let best = null, bs = Math.cos(.42);
     const test = (p, reach, o) => { const d = p.clone().sub(eye), L = d.length(); if (L > reach || L < .05) return; const c = d.dot(f) / L; const sc = c + (reach - L) * .004; if (c > Math.cos(.42) && sc > bs) { bs = sc; best = o; } };
     for (const st of W.stations) test(stationPos(st), 2.4, { kind: 'st', s: st });
+    if (!S.held) for (const b of BELT.items) test(b.g.position.clone().add(V(0, .08, 0)), 2.3, { kind: 'belt', b });
     for (const c of S.cust) if (c.spot && (c.state === 'wait' || c.state === 'read')) { test(V(c.x, 1.35, c.z), 3.4, { kind: 'cust', c }); test(V(c.x, 1.1, -1.95), 2.6, { kind: 'cust', c }); }
     return best; }
   function nearestStation() { const t = lookTarget(); return t && t.kind === 'st' ? t.s : null; }
@@ -148,8 +149,10 @@
     for (const st of W.stations) if (st.type === 'pot' && st.water) st.water.position.y = .24 + (st.item ? Math.sin(S.t * 18) * .004 : 0); }
   // ================= Gäste =================
   const DOOR = V(0, 0, 11.5), INSIDE = V(0, 0, 7.0);
-  const SPOTS = [-7.4, -5.0, -2.6, 2.6, 5.0, 7.4].map((x) => ({ x, z: -1.0, cust: null }));
-  const freeSpots = (n) => { const fr = SPOTS.filter((p) => !p.cust); fr.sort(() => Math.random() - .5); return fr.length >= n ? fr.slice(0, n) : []; };
+  const SPOTS = [{ x: 0, z: -1.0, cust: null }]; // genau EIN Thekenplatz (vor der Klingel)
+  const LINE_MAX = 5; S.line = []; // Warteschlange: [0] steht an der Theke, die anderen dahinter
+  const lineSlot = (i) => (i <= 0 ? V(0, 0, -1.0) : i < 5 ? V(0, 0, -1.0 + i * 1.05) : V(1.4, 0, 3.4 + (i - 5) * 1.05));
+  const freeSpots = (n) => (S.line.length + n <= LINE_MAX ? Array.from({ length: n }, () => SPOTS[0]) : []);
   const lane = (x) => (x < 0 ? -3 : 3);
   const arrivePath = (sp) => [DOOR.clone(), INSIDE.clone(), V(lane(sp.x), 0, 7), V(lane(sp.x), 0, .4), V(sp.x, 0, .4), V(sp.x, 0, sp.z)];
   const exitPath = (sp) => [V(sp.x, 0, .4), V(lane(sp.x), 0, .4), V(lane(sp.x), 0, 7), INSIDE.clone(), DOOR.clone()];
@@ -160,15 +163,53 @@
   function orderHTML(c) { const ids = c.order === 'weird' ? c.weird : SS.REC_BY[c.order].need; const r = c.order === 'weird' ? { n: '👽 Alien-Kombi', c: 'teller' } : SS.REC_BY[c.order];
     const chips = ids.map((id) => { const ing = SS.ING_BY[id]; return `<span class="oc"><em>${ING_EMO[id] || '🍽️'}</em><small>${ing.n}${ing.step ? ' ' + STEP_EMO[ing.step] : ''}</small></span>`; }).join('');
     const left = c.orders - c.done; return `<div class="obh">${EMO[c.kind]} <b>${r.n}</b>${left > 1 ? ` <small>(noch ${left}×)</small>` : ''}</div><div class="obi">${chips}</div><div class="obf">${(r.c || 'teller') === 'schale' ? '🥣 in der Schale' : '🍽️ auf dem Teller'}${r.oven ? ' · ♨️ danach in den Ofen' : ''}</div><div class="obp"><i></i></div>`; }
+  // ================= ZUTATEN-FLIESSBAND =================
+  // Direkt hinter der Theke läuft ein langes Band von links nach rechts. ALLE Zutaten fließen endlos vorbei.
+  // Draufschauen + E = schnappen (kostet den Einkaufspreis). Verarbeitet wird hinter dir an den Stationen.
+  const BELT = { z: -2.86, x0: -9.75, x1: 9.75, y: .97, spd: .5, gap: .78, items: [], bag: [], acc: 0, tex: null };
+  (function buildBelt() {
+    const g = new T.Group(); scene.add(g); const stahl = SS.mat('stahl'), dunkel = SS.mat('stahlDunkel'), L = BELT.x1 - BELT.x0, cx = (BELT.x0 + BELT.x1) / 2;
+    const bx = (w, h, d, m, x, y, z) => { const o = new T.Mesh(new T.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
+    bx(L, .86, .56, stahl, cx, .43, BELT.z);
+    const c = document.createElement('canvas'); c.width = 256; c.height = 64; const q = c.getContext('2d'); q.fillStyle = '#1c1c1e'; q.fillRect(0, 0, 256, 64); for (let x = 0; x < 256; x += 32) { q.fillStyle = '#2c2c30'; q.fillRect(x, 0, 14, 64); q.fillStyle = '#3c3c42'; q.fillRect(x + 14, 0, 2, 64); }
+    const tx = new T.CanvasTexture(c); tx.wrapS = tx.wrapT = T.RepeatWrapping; tx.repeat.set(L / .5, 1); BELT.tex = tx;
+    bx(L, .04, .46, new T.MeshStandardMaterial({ map: tx, roughness: .9 }), cx, BELT.y - .02, BELT.z);
+    for (const sz of [-1, 1]) { bx(L, .09, .04, dunkel, cx, BELT.y + .02, BELT.z + sz * .26); bx(L, .025, .025, new T.MeshBasicMaterial({ color: 0xffc020 }), cx, BELT.y + .075, BELT.z + sz * .26); }
+    // Einlauf-Luke links (Streifenvorhang), Auffangkiste rechts
+    bx(.2, .75, .7, dunkel, BELT.x0 - .05, BELT.y + .32, BELT.z);
+    for (let i = 0; i < 6; i++) { const st = bx(.01, .5, .09, new T.MeshStandardMaterial({ color: 0xa0c8d0, transparent: true, opacity: .55, roughness: .2 }), BELT.x0 + .07, BELT.y + .27, BELT.z - .25 + i * .1); st.castShadow = false; }
+    bx(.45, .55, .55, new T.MeshStandardMaterial({ color: 0x2a5a8a, roughness: .6 }), BELT.x1 + .05, .27, BELT.z);
+    // Schild über dem Band
+    const sc = document.createElement('canvas'); sc.width = 1024; sc.height = 128; const sg = sc.getContext('2d'); sg.fillStyle = '#c8202a'; sg.fillRect(0, 0, 1024, 128); sg.fillStyle = '#fff'; sg.font = 'bold 60px Arial'; sg.textAlign = 'center'; sg.fillText('🥕 ZUTATEN-BAND  →  schnapp dir, was du brauchst! 🍅', 512, 86);
+    const sm = new T.Mesh(new T.PlaneGeometry(4.4, .55), new T.MeshBasicMaterial({ map: new T.CanvasTexture(sc), side: T.DoubleSide })); sm.position.set(-5.2, 2.55, BELT.z - .05); sm.rotation.y = Math.PI; g.add(sm);
+    W.colliders.push({ x0: BELT.x0 - .2, z0: BELT.z - .3, x1: BELT.x1 + .3, z1: BELT.z + .3 });
+  })();
+  // der alte Kühlschrank-Vorrat ist weg – Zutaten gibt es nur noch vom Band
+  W.stations = W.stations.filter((st) => st.type !== 'fridge');
+  const beltLbls = document.createElement('div'); beltLbls.id = 'beltLbls'; document.body.appendChild(beltLbls);
+  function beltWant() { const c = S.line[0]; if (!c || !c.order || c.state !== 'wait') return []; return c.order === 'weird' ? c.weird : SS.REC_BY[c.order].need; }
+  function beltNext() { if (!BELT.bag.length) { const ids = unlockedIngs().map((i) => i.id); const bag = ids.concat(ids); for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; } BELT.bag = bag; }
+    // was der Gast gerade braucht, kommt etwas öfter
+    const want = beltWant(); if (want.length && Math.random() < .35) return pick(want); return BELT.bag.shift(); }
+  function beltSpawn(id, x) { if (!id || !SS.ING_BY[id]) return; const g = new T.Group(); const tray = new T.Mesh(new T.CylinderGeometry(.19, .19, .02, 22), new T.MeshStandardMaterial({ color: 0xf4f1ea, roughness: .45 })); tray.position.y = .01; g.add(tray); const m = SS.ingMesh(id, 'raw', 'hand'); m.scale.setScalar(1.6); m.position.y = .03; g.add(m); g.position.set(x, BELT.y, BELT.z); scene.add(g);
+    const el = document.createElement('div'); el.className = 'beltLbl'; el.innerHTML = `<em>${ING_EMO[id] || '🍽️'}</em>${SS.ING_BY[id].n}`; beltLbls.appendChild(el); BELT.items.push({ id, g, el, x }); }
+  function beltRemove(b) { scene.remove(b.g); b.el.remove(); const i = BELT.items.indexOf(b); if (i >= 0) BELT.items.splice(i, 1); }
+  function beltPrefill() { for (const b of BELT.items.slice()) beltRemove(b); BELT.bag = []; for (let x = BELT.x0 + .3; x < BELT.x1 - .2; x += BELT.gap) beltSpawn(beltNext(), x); BELT.acc = 0; }
+  function updateBelt(dt) { if (!BELT.items.length && unlockedIngs().length) beltPrefill(); BELT.tex.offset.x -= dt * BELT.spd / .5;
+    BELT.acc += dt * BELT.spd; if (BELT.acc >= BELT.gap) { BELT.acc -= BELT.gap; beltSpawn(beltNext(), BELT.x0 + .3); }
+    const want = beltWant(), eye = camera.position;
+    for (const b of BELT.items.slice()) { b.x += BELT.spd * dt; b.g.position.x = b.x; b.g.rotation.y += dt * .5; if (b.x > BELT.x1 - .1) { b.g.position.y -= dt * 2.5; if (b.x > BELT.x1 + .2) { beltRemove(b); continue; } }
+      const d = eye.distanceTo(b.g.position); if (d < 4.2) { projectEl(b.el, b.g.position.clone().add(V(0, .34, 0))); b.el.style.opacity = d < 3.2 ? 1 : (4.2 - d); } else b.el.style.display = 'none'; b.el.classList.toggle('need', want.includes(b.id)); } }
+  function beltTake(b) { if (S.held) return; const ing = SS.ING_BY[b.id]; const cost = ing.price * (SV.up.kuehl ? .7 : 1); if (SV.money < cost) { toast('Nicht genug Geld!', 1.5); SND.bad(); return; } SV.money -= cost; S.todayStats.spent += cost; setHeld({ kind: 'ing', id: b.id, st: 'raw', q: 1 }); beltRemove(b); SND.pick(); updateHUD(); }
   function freeSeats(n) { const out = []; for (const t of W.tables) { const fr = t.seats.filter((s) => !s.cust && !s.res); if (n > 1 ? fr.length >= n && t.big : fr.length >= 1) return n > 1 ? fr.slice(0, n) : [fr[0]]; } return out; }
   function seatPath(seat) { const t = W.tables.find((q) => q.seats.includes(seat)); const side = Math.sign(seat.x - t.x) || 1; const ax = seat.x + side * .55; const pts = [DOOR.clone(), INSIDE.clone()]; if (Math.abs(seat.x) > 10) pts.push(V(Math.sign(seat.x) * 11.2, 0, 7.0)); if (t.big) { pts.push(V(seat.x, 0, seat.z + (seat.z > t.z ? .7 : -.7))); } else pts.push(V(ax, 0, 7.0), V(ax, 0, seat.z)); pts.push(V(seat.x, 0, seat.z)); return pts; }
   function availableKinds() { return SS.CUST_ORDER.filter((k) => SV.rep >= SS.CUST_REP[k]); }
   function chooseOrder(kind, special) { const C = SS.CUST[kind]; const avail = SV.rec.concat(S.todaySpecial && !SV.rec.includes(S.todaySpecial) ? [S.todaySpecial] : []); const w = avail.map((id) => (C.fav.includes(id) ? 7 : 1) * (id === S.todaySpecial ? 4 : 1)); let sum = w.reduce((a, b) => a + b, 0), r = Math.random() * sum; for (let i = 0; i < avail.length; i++) { r -= w[i]; if (r <= 0) return avail[i]; } return avail[0] || 'burger'; }
-  function spawnCustomer(kind, opt) { opt = opt || {}; const C = SS.CUST[kind]; const n = opt.group ? opt.group.length : 1; const seats = freeSpots(n); if (!seats.length) return false;
-    const list = opt.group || [kind]; list.forEach((k, i) => { const spot = seats[i]; spot.cust = 'res'; const seat = null; const A = SS.makeCustomer(k); scene.add(A.g); if (k === 'nina' && A.R && A.R.broom) A.R.broom.visible = false;
-      const c = { kind: k, A, seat, spot, path: opt.appear ? [] : arrivePath(spot), pi: 0, state: opt.appear ? 'sit' : 'walk', x: DOOR.x + i * .5, z: DOOR.z + i * .6, yaw: Math.PI, patience: SS.CUST[k].pat, pat0: SS.CUST[k].pat, orders: opt.count || Math.floor(R(SS.CUST[k].app[0], SS.CUST[k].app[1] + 1)), done: 0, order: null, eatT: 0, sayT: R(4, 9), mult: opt.mult || 1, bubble: null, readT: 0, dish: null, event: opt.event };
+  function spawnCustomer(kind, opt) { opt = opt || {}; if (opt.appear && S.line.length) return false; const C = SS.CUST[kind]; const n = opt.group ? opt.group.length : 1; const seats = freeSpots(n); if (!seats.length) return false;
+    const list = opt.group || [kind]; list.forEach((k, i) => { const spot = seats[i]; const seat = null; const A = SS.makeCustomer(k); scene.add(A.g); if (k === 'nina' && A.R && A.R.broom) A.R.broom.visible = false;
+      const qi = S.line.length, qs = lineSlot(qi); const c = { kind: k, A, seat, spot, path: opt.appear ? [] : [DOOR.clone(), INSIDE.clone(), V(3, 0, 7), V(3, 0, Math.min(qs.z, 6.2)), V(qs.x, 0, qs.z)], pi: 0, state: opt.appear ? 'sit' : 'walk', x: DOOR.x + i * .5, z: DOOR.z + i * .6, yaw: Math.PI, patience: SS.CUST[k].pat, pat0: SS.CUST[k].pat, orders: opt.count || Math.floor(R(SS.CUST[k].app[0], SS.CUST[k].app[1] + 1)), done: 0, order: null, eatT: 0, sayT: R(4, 9), mult: opt.mult || 1, bubble: null, readT: 0, dish: null, event: opt.event };
       if (opt.appear) { c.x = spot.x; c.z = spot.z; spot.cust = c; c.yaw = Math.PI; c.state = 'read'; c.readT = 1.5; for (const l of W.lights) l.userData.flick = 1.6; tone(60, 1.6, { type: 'sawtooth', vol: .1 }); }
-      if (opt.weird) c.weird = opt.weird; S.cust.push(c); });
+      if (opt.weird) c.weird = opt.weird; S.cust.push(c); S.line.push(c); });
     if (!opt.appear) { SND.door(); W.doorT = 2.4; } return true; }
   function say(c, t, dur) { const b = document.createElement('div'); b.className = 'bubble'; b.innerHTML = t; $('bubbles').appendChild(b); if (c.bubble) c.bubble.remove(); c.bubble = b; c.bubbleT = dur || 3.4; SND.babble({ walross: 140, pusha: 380, masik: 620, nina: 520, nina2: 300, ruslan: 110, viktor: 200, richard: 160, daniel: 260, alien: 900, carolina: 240, verschlucker: 80 }[c.kind] || 300); }
   function ticketFor(c) { const r = c.weird ? { n: 'Alien-Kombi: ' + c.weird.map((i) => SS.ING_BY[i].n).join(' + '), id: 'weird' } : SS.REC_BY[c.order]; return r; }
@@ -178,9 +219,12 @@
       if (c.state === 'walk' || c.state === 'leave' || c.state === 'toSeat') { const tgt = c.path[c.pi];
         if (!tgt) { if (c.state === 'leave') { scene.remove(A.g); if (c.bubble) c.bubble.remove(); if (c.dishMesh) scene.remove(c.dishMesh); S.cust.splice(i, 1); continue; }
           if (c.state === 'toSeat') { c.seat.cust = c; c.x = c.seat.x; c.z = c.seat.z; c.yaw = c.seat.ry; A.sitting = true; c.state = 'eat'; const dm = c.carry; if (dm) { dm.position.set(c.seat.plateX, .8, c.seat.plateZ); dm.scale.setScalar(1); c.dishMesh = dm; c.carry = null; } c.eat0 = c.eatT = R(7, 11); continue; }
-          c.x = c.spot.x; c.z = c.spot.z; c.yaw = Math.PI; c.spot.cust = c; c.state = 'read'; c.readT = R(.8, 1.6); continue; }
+          c.state = 'queue'; c.yaw = Math.PI; continue; }
         const dx = tgt.x - c.x, dz = tgt.z - c.z, d = Math.hypot(dx, dz); const sp = (c.state === 'leave' && c.angry ? 2.2 : 1.6) * (c.kind === 'verschlucker' ? .8 : 1); if (d < .08) c.pi++; else { c.x += dx / d * Math.min(d, sp * dt); c.z += dz / d * Math.min(d, sp * dt); c.yaw = Math.atan2(dx, dz); } A.anim('walk', dt);
         if (c.carry) c.carry.position.set(c.x + Math.sin(c.yaw) * .35, 1.05, c.z + Math.cos(c.yaw) * .35); }
+      else if (c.state === 'queue') { const qi = S.line.indexOf(c), tgt = lineSlot(qi); const dx = tgt.x - c.x, dz = tgt.z - c.z, d = Math.hypot(dx, dz);
+        if (d > .06) { c.x += dx / d * Math.min(d, 1.5 * dt); c.z += dz / d * Math.min(d, 1.5 * dt); c.yaw = Math.atan2(dx, dz); A.anim('walk', dt); }
+        else { c.yaw = Math.PI; A.anim('idle', dt); if (qi === 0) { c.x = tgt.x; c.z = tgt.z; c.spot.cust = c; c.state = 'read'; c.readT = R(.6, 1.2); } else { c.sayT -= dt; if (c.sayT <= 0) { c.sayT = R(14, 26); if (Math.random() < .3) say(c, pick(['⏳ …', '🕐 Dauert das noch?', '😋 Ich hab Hunger!', pick(C.lines)]), 2); } } } }
       else if (c.state === 'read') { c.readT -= dt; A.anim('idle', dt); if (c.readT <= 0) { c.order = c.weird ? 'weird' : chooseOrder(c.kind); c.state = 'wait'; c.patience = c.pat0 * (c.weird ? 1.6 : 1) * 1.25; say(c, orderHTML(c), 999); if (c.bubble) c.bubble.classList.add('order'); SND.ding(); } }
       else if (c.state === 'wait') { c.patience -= dt * (C.impatient ? 1.3 : 1) * (1 - decorBonus() * .5); A.anim('idle', dt); c.sayT -= dt; if (c.sayT <= 0) { c.sayT = R(10, 18); if (Math.random() < .35) { say(c, pick(C.lines), 2.2); setTimeout(() => { if (c.state === 'wait') { say(c, orderHTML(c), 999); if (c.bubble) c.bubble.classList.add('order'); } }, 2200); } }
         if (c.bubble) { c.bubble.classList.toggle('angry', c.patience < c.pat0 * .3); const bar = c.bubble.querySelector('.obp i'); if (bar) bar.style.width = clamp(c.patience / (c.pat0 * 1.25), 0, 1) * 100 + '%'; } if (c.patience <= 0) leave(c, true); }
@@ -188,10 +232,10 @@
       else if (c.state === 'eat') { c.eatT -= dt * (C.fast ? 4 : 1); A.eat(dt, C.fast); if (c.dishMesh) { const k = clamp(c.eatT / c.eat0, 0, 1); c.dishMesh.scale.setScalar(.35 + k * .65); } if (c.eatT <= 0) { if (c.dishMesh) { scene.remove(c.dishMesh); c.dishMesh = null; } leave(c, false); } }
       A.g.position.set(c.x, c.state === 'eat' && !A.R ? .32 : 0, c.z); A.g.rotation.y = c.yaw; }
     // Neue Gäste
-    if (S.open) { S.nextCust -= dt; if (S.nextCust <= 0) { const interval = Math.max(7, 22 - SV.rep * 2.4 - decorBonus() * 10); S.nextCust = R(interval * .7, interval * 1.3); const kinds = availableKinds(); let k = pick(kinds);
+    if (S.open) { S.nextCust -= dt; if (S.nextCust <= 0) { const interval = Math.max(9, 26 - SV.rep * 2.6 - decorBonus() * 10); S.nextCust = R(interval * .7, interval * 1.3); const kinds = availableKinds(); let k = pick(kinds);
         if (k === 'viktor' || k === 'richard' || k === 'daniel') { if (SV.rep >= 1 && Math.random() < .5 && freeSpots(3).length) { spawnCustomer(k, { group: ['viktor', 'richard', 'daniel'] }); return; } }
         if (k === 'nina2') { spawnCustomer('nina2', { appear: true }); return; } spawnCustomer(k); } } }
-  function leave(c, angry) { if (c.bubble) { c.bubble.remove(); c.bubble = null; } if (angry) { const C = SS.CUST[c.kind]; say(c, '😡 ' + C.bad, 3); SV.rep = clamp(SV.rep - .09, 0, 5); S.todayStats.angry++; SND.bad(); } c.A.sitting = false; if (c.spot && c.spot.cust === c) c.spot.cust = null; if (c.carry) { scene.remove(c.carry); c.carry = null; } if (c.seat) { c.seat.cust = null; c.seat.res = false; c.path = seatPath(c.seat).reverse().slice(1); } else c.path = exitPath(c.spot); c.state = 'leave'; c.angry = angry; c.pi = 0; if (c.kind === 'nina2') { scene.remove(c.A.g); S.cust.splice(S.cust.indexOf(c), 1); for (const l of W.lights) l.userData.flick = 1.2; } }
+  function leave(c, angry) { const li = S.line.indexOf(c); if (li >= 0) S.line.splice(li, 1); if (c.bubble) { c.bubble.remove(); c.bubble = null; } if (angry) { const C = SS.CUST[c.kind]; say(c, '😡 ' + C.bad, 3); SV.rep = clamp(SV.rep - .09, 0, 5); S.todayStats.angry++; SND.bad(); } c.A.sitting = false; if (c.spot && c.spot.cust === c) c.spot.cust = null; if (c.carry) { scene.remove(c.carry); c.carry = null; } if (c.seat) { c.seat.cust = null; c.seat.res = false; c.path = seatPath(c.seat).reverse().slice(1); } else c.path = exitPath(c.spot); c.state = 'leave'; c.angry = angry; c.pi = 0; if (c.kind === 'nina2') { scene.remove(c.A.g); S.cust.splice(S.cust.indexOf(c), 1); for (const l of W.lights) l.userData.flick = 1.2; } }
   function decorBonus() { return (SV.up.pflanzen ? .05 : 0) + (SV.up.bilder ? .05 : 0) + (SV.up.lichterkette ? .05 : 0) + (SV.up.aquarium ? .08 : 0); }
   function pay(c) { const C = SS.CUST[c.kind]; const r = c.order === 'weird' ? { price: 60 } : SS.REC_BY[c.order]; const q = c.lastQ; const patK = clamp(c.patience / c.pat0, 0, 1); let base = r.price * (q > .1 ? 1 : .3) * c.mult * (S.todaySpecial === c.order ? 1.5 : 1); const tip = q > .1 ? base * (.05 + q * .25 + patK * .2) * C.tip * (1 + decorBonus()) * (SV.up.lounge ? 1.1 : 1) : 0; const tot = base + tip;
     SV.money += tot; SV.earned += tot; S.todayStats.earned += base; S.todayStats.tips += tip; S.todayStats.served++; SV.served++; SV.rep = clamp(SV.rep + (q > .1 ? .025 + q * .035 : -.05), 0, 5); SND.cash(); floatTxt(V(c.x, 2.2, c.z), `+${fmt(tot)} 🪙${tip > .5 ? ` <small>(Trinkgeld ${fmt(tip)})</small>` : ''}`);
@@ -210,7 +254,7 @@
     c.done++; pay(c);
     if (c.done < c.orders) { c.dishMesh = dm; c.state = 'eatCounter'; c.eat0 = c.eatT = R(2.5, 4); return true; }
     // Letztes Gericht: mitnehmen an einen freien Tisch – oder zum Mitnehmen raus
-    const seat = freeSeats(1)[0]; c.spot.cust = null; c.carry = dm;
+    const seat = freeSeats(1)[0]; c.spot.cust = null; c.carry = dm; { const li = S.line.indexOf(c); if (li >= 0) S.line.splice(li, 1); }
     if (seat && c.kind !== 'nina2') { seat.res = true; c.seat = seat; c.state = 'toSeat'; c.path = seatFromSpot(c.spot, seat); c.pi = 0; }
     else { c.state = 'leave'; c.path = exitPath(c.spot); c.pi = 0; if (c.kind === 'nina2') { scene.remove(c.A.g); scene.remove(dm); S.cust.splice(S.cust.indexOf(c), 1); for (const l of W.lights) l.userData.flick = 1.2; } }
     return true; }
@@ -226,7 +270,7 @@
     if (e.id === 'oma') { if (spawnCustomer('nina2', { appear: true })) banner('🧟‍♀️ …SIE IST EINFACH DA', 'Die Backrooms-Oma sitzt plötzlich am Tisch.'); } } }
   function endDay() { S.open = false; const st = S.todayStats; const left = S.cust.filter((c) => c.state !== 'leave').length; if (left) { /* letzte Gäste dürfen noch essen */ }
     S.state = 'dayend'; const m = $('dayEnd'); m.querySelector('.de-body').innerHTML = `<h2>Feierabend – Tag ${SV.day}</h2><div class="de-grid"><div>Einnahmen</div><b>${fmt(st.earned)} 🪙</b><div>Trinkgeld</div><b>${fmt(st.tips)} 🪙</b><div>Einkauf Zutaten</div><b>−${fmt(st.spent)} 🪙</b><div>Bediente Gäste</div><b>${st.served}</b><div>Verärgerte Gäste</div><b>${st.angry}</b><div>Ruf</div><b class="gold">${stars(SV.rep)} (${SV.rep.toFixed(1)})</b></div><p class="hint">${SV.rep >= 5 ? 'Bestnote! Alle Gäste kommen.' : 'Neue Gäste kommen ab mehr Sternen: ' + SS.CUST_ORDER.filter((k) => SS.CUST_REP[k] > SV.rep).slice(0, 3).map((k) => EMO[k] + ' ' + SS.CUST[k].n + ' (' + SS.CUST_REP[k] + '★)').join(', ')}</p>`; m.classList.remove('hide'); SV.day++; save(); }
-  $('deNext').onclick = () => { $('dayEnd').classList.add('hide'); setTimeout(lockMouse, 0); for (const c of [...S.cust]) { scene.remove(c.A.g); if (c.bubble) c.bubble.remove(); if (c.dishMesh) scene.remove(c.dishMesh); if (c.carry) scene.remove(c.carry); } S.cust = []; for (const t of W.tables) for (const s of t.seats) { s.cust = null; s.res = false; } for (const p of SPOTS) p.cust = null; S.state = 'play'; startDay(); lockMouse(); };
+  $('deNext').onclick = () => { S.line.length = 0; SPOTS[0].cust = null; $('dayEnd').classList.add('hide'); setTimeout(lockMouse, 0); for (const c of [...S.cust]) { scene.remove(c.A.g); if (c.bubble) c.bubble.remove(); if (c.dishMesh) scene.remove(c.dishMesh); if (c.carry) scene.remove(c.carry); } S.cust = []; for (const t of W.tables) for (const s of t.seats) { s.cust = null; s.res = false; } for (const p of SPOTS) p.cust = null; S.state = 'play'; startDay(); lockMouse(); };
   $('deShop').onclick = () => openShop();
   // ================= Vorrat (Zutaten holen) =================
   function unlockedIngs() { const set = new Set(); for (const id of SV.rec) for (const i of SS.REC_BY[id].need) set.add(i); for (const c of S.cust) if (c.weird) c.weird.forEach((i) => set.add(i)); return SS.ING.filter((i) => set.has(i.id)); }
@@ -262,7 +306,7 @@
   $('tNew').onclick = () => { if (hasSave() && !confirm('Neues Spiel starten? Dein Fortschritt wird gelöscht.')) return; SV = fresh(); save(); location.reload(); };
   $('tCont').onclick = () => startPlay(); $('tCont').style.display = hasSave() ? '' : 'none'; if (!hasSave()) $('tNew').textContent = '▶ Neues Spiel'; $('tNew').onclick = hasSave() ? $('tNew').onclick : () => { save(); startPlay(); };
   $('tSet').onclick = () => openSettings(); $('tCred').onclick = () => $('credits').classList.remove('hide'); $('cClose').onclick = () => $('credits').classList.add('hide');
-  function startPlay() { au(); for (const c of S.demo || []) { scene.remove(c.A.g); c.seat.res = false; } S.demo = []; $('title').classList.add('hide'); $('hud').classList.remove('hide'); S.state = 'play'; startDay(); lockMouse(); if (SV.day === 1 && SV.served === 0) setTimeout(() => toast('👨‍🍳 <b>So geht’s:</b> Gäste bestellen an der <b>Theke</b> – in der Sprechblase stehen alle Zutaten. Schau auf eine Station und drück <b>E</b> (oder Klick). Kühlschrank = Zutaten, Teller holen, belegen, dann dem Gast übergeben. · WASD laufen · Strg rennen · B Rezepte · L Laden', 12), 1500); }
+  function startPlay() { au(); for (const c of S.demo || []) { scene.remove(c.A.g); c.seat.res = false; } S.demo = []; $('title').classList.add('hide'); $('hud').classList.remove('hide'); S.state = 'play'; startDay(); lockMouse(); if (SV.day === 1 && SV.served === 0) setTimeout(() => toast('👨‍🍳 <b>So geht’s:</b> Gäste bestellen an der <b>Theke</b> – in der Sprechblase stehen alle Zutaten. Schau auf eine Station und drück <b>E</b> (oder Klick). Vor dir läuft das <b>Zutaten-Band</b> – schnapp dir, was der Gast braucht (gelb leuchtend), dreh dich um und verarbeite es an den Stationen hinter dir, Teller holen, belegen und über das Band dem Gast geben. Die anderen Gäste warten in der Schlange. · WASD laufen · Strg rennen · B Rezepte · L Laden', 12), 1500); }
   // ================= HUD =================
   function updateHUD() { $('money').textContent = fmt(SV.money) + ' 🪙'; $('rep').textContent = stars(SV.rep); $('dayN').textContent = 'Tag ' + SV.day; }
   function updateTickets() { const list = S.cust.filter((c) => c.state === 'wait'); $('tickets').innerHTML = list.map((c) => { const tk = ticketFor(c); const k = clamp(c.patience / c.pat0, 0, 1); return `<div class="tk ${k < .3 ? 'warn' : ''}"><span>${EMO[c.kind]}</span><div><b>${tk.n}</b><i style="width:${k * 100}%"></i></div></div>`; }).join(''); }
@@ -276,12 +320,13 @@
       const cy = S.cam.top ? Math.PI : S.cam.yaw, fx = -Math.sin(cy), fz = -Math.cos(cy), rx = Math.cos(cy), rz = -Math.sin(cy); const runK = K.ControlLeft || K.ControlRight || (!slock && K.ShiftLeft); const sp = (runK ? 4.3 : 2.9); const vx = (rx * mx - fx * mz) * sp, vz = (rz * mx - fz * mz) * sp;
       P.vx = lerp(P.vx, vx, Math.min(1, dt * 12)); P.vz = lerp(P.vz, vz, Math.min(1, dt * 12)); const moving = Math.hypot(P.vx, P.vz) > .3; P.x += P.vx * dt; P.z += P.vz * dt; P.yaw = S.cam.yaw + Math.PI; if (moving) P.bob += dt * (runK ? 13 : 9);
       for (const c of W.colliders) { const cx = clamp(P.x, c.x0, c.x1), cz = clamp(P.z, c.z0, c.z1), dx = P.x - cx, dz = P.z - cz, d = Math.hypot(dx, dz); if (d < .32 && d > 1e-6) { P.x = cx + dx / d * .32; P.z = cz + dz / d * .32; } else if (d <= 1e-6) { P.z += .02; } }
-      P.x = clamp(P.x, -9.6, 9.6); P.z = clamp(P.z, -7.7, -2.55); // nur in der Küche
+      P.x = clamp(P.x, -9.6, 9.6); P.z = clamp(P.z, -7.7, -3.62); // nur in der Küche (hinter dem Band)
       chef.anim(moving ? (runK ? 'run' : 'walk') : 'idle', dt, moving ? 1.2 : 1); if (P.chop > 0) { P.chop -= dt; chef.arms[1].a.rotation.x = -1.3 + Math.sin(P.chop * 40) * .5; chef.arms[1].e.rotation.x = -.8; } if (S.held) { chef.arms.forEach((a) => { a.a.rotation.x = -1.2; a.e.rotation.x = -.5; }); }
       if (moving && Math.random() < dt * 4) SND.step();
       // Interaktion
       const tg = lookTarget(); let prompt = null, act = null;
       if (tg && tg.kind === 'cust') { const c = tg.c; if (S.held && S.held.kind === 'dish' && c.state === 'wait') { prompt = `Übergeben an ${SS.CUST[c.kind].n}`; act = () => serveCust(c); } else if (c.state === 'wait') prompt = `${SS.CUST[c.kind].n} wartet – bereite die Bestellung zu`; }
+      else if (tg && tg.kind === 'belt') { const ing = SS.ING_BY[tg.b.id]; prompt = `Schnappen: ${ING_EMO[tg.b.id] || ''} <b>${ing.n}</b> <small>(${(ing.price * (SV.up.kuehl ? .7 : 1)).toFixed(1)} 🪙)</small>`; act = () => beltTake(tg.b); }
       else if (tg && tg.kind === 'st') { const p = stationPrompt(tg.s); if (p) { prompt = p; act = () => useStation(tg.s); } }
       xhair.className = act ? 'on' : '';
       $('prompt').innerHTML = prompt ? `<b>${isTouch ? '✋' : 'E'}</b> ${prompt}` : ''; $('prompt').style.display = prompt ? 'block' : 'none';
@@ -289,7 +334,7 @@
       // Tag
       if (S.open) { S.dayT += dt; runEvents(); if (S.dayT >= S.DAY) { S.open = false; banner('🔔 Letzte Bestellungen', 'Das Restaurant schließt – bediene die letzten Gäste!'); } } else if (S.dayT >= S.DAY && !S.cust.some((c) => c.state !== 'leave') && S.state === 'play') endDay();
       const hr = 11 + (S.dayT / S.DAY) * 11; $('clock').textContent = `🕐 ${String(Math.floor(hr)).padStart(2, '0')}:${String(Math.floor((hr % 1) * 60)).padStart(2, '0')}`;
-      updateStations(dt); updateCustomers(dt); updateTickets(); updateProgUI(); if (Math.floor(S.t * 2) !== Math.floor((S.t - dt) * 2)) updateHUD(); }
+      updateStations(dt); updateCustomers(dt); updateBelt(dt); updateTickets(); updateProgUI(); if (Math.floor(S.t * 2) !== Math.floor((S.t - dt) * 2)) updateHUD(); }
     else { useEdge = false; if (S.state === 'modal' || S.state === 'pause' || S.state === 'dayend') { /* Zeit steht */ } }
     // Demo-Gäste am Titel
     for (const c of S.demo || []) { c.A.anim('idle', dt); c.A.g.position.set(c.x, c.A.R ? 0 : .32, c.z); c.A.g.rotation.y = c.yaw; if (Math.random() < dt * .3) c.A.eat(dt); }
@@ -315,5 +360,5 @@
       holdG.position.set(sw, -.3 + bob * .6, -.62); }
     composer ? composer.render() : renderer.render(scene, camera); }
   updateHUD(); updateHeldUI(); requestAnimationFrame(frame);
-  if (DEBUG) window.SSD = { S, SV, P, W, scene, camera, renderer, startPlay, spawnCustomer, setHeld, useStation, applyQuality, trySeat, serveCust, lookTarget, SPOTS, buy, endDay, get composer() { return composer; } };
+  if (DEBUG) window.SSD = { S, SV, P, W, scene, camera, renderer, startPlay, spawnCustomer, setHeld, useStation, applyQuality, trySeat, serveCust, lookTarget, SPOTS, BELT, beltTake, useStationX: (st) => useStation(st), buy, endDay, get composer() { return composer; } };
 })();
