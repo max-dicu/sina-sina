@@ -122,7 +122,7 @@
     // warme Pendelleuchten über dem Gastraum + Küchenlicht
     const pend = (x, z, c, k) => { const g = new T.Group(); g.position.set(x, H, z); root.add(g); const cord = cyl(g, .006, .006, .7, 'schwarz', 0, -.35, 0, 4); void cord; const shade = new T.Mesh(new T.ConeGeometry(.28, .3, 24, 1, true), new T.MeshStandardMaterial({ color: 0x1a3a2a, metalness: .6, roughness: .35, side: T.DoubleSide })); shade.position.y = -.82; g.add(shade); const bulb = new T.Mesh(new T.SphereGeometry(.07, 12, 8), new T.MeshBasicMaterial({ color: 0xffe0a0 })); bulb.position.y = -.92; g.add(bulb); const l = new T.PointLight(c || 0xffb870, k || 1.4, 9, 1.6); l.position.y = -1.0; g.add(l); W.lights.push(l); return l; };
     pend(-6, 2.2); pend(6, 2.2); pend(-6, 5.4); pend(6, 5.4); pend(0, 4.6, 0xffc080, 1.2);
-    const kl = new T.PointLight(0xfff4e8, 1.6, 14, 1.4); kl.position.set(0, H - .3, -5); scene.add(kl); W.lights.push(kl); const kl2 = new T.PointLight(0xfff4e8, 1.0, 10, 1.6); kl2.position.set(-6, H - .3, -6); scene.add(kl2); W.lights.push(kl2);
+    const kl = new T.PointLight(0xfff4e8, 1.15, 14, 1.4); kl.position.set(0, H - .3, -5); scene.add(kl); W.lights.push(kl); const kl2 = new T.PointLight(0xfff4e8, .75, 10, 1.6); kl2.position.set(-6, H - .3, -6); scene.add(kl2); W.lights.push(kl2);
     W.lightShadow = kl;
     // ---------- Deko (kaufbar) ----------
     W.applyDecor = () => { for (const k in W.decor) { root.remove(W.decor[k]); } W.decor = {};
