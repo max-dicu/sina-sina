@@ -96,12 +96,16 @@
   function setHeld(h) { S.held = h; heldMesh(); updateHeldUI(); }
   function itemName(h) { if (!h) return ''; if (h.kind === 'ing') { const ing = SS.ING_BY[h.id]; const s = h.st === 'burnt' ? ' (verbrannt!)' : h.st === 'ok' ? (ing.step === 'cut' ? ' (geschnitten)' : ing.step ? ' (gar)' : '') : ing.step ? ' (roh)' : ''; return ing.n + s; } const r = h.items.length ? SS.matchRecipe(h.items, h.c) : null; const label = h.c === 'teller' ? 'Teller' : 'Schale'; if (!h.items.length) return 'Leerer ' + label; return (r ? r.n : label + ': ' + h.items.map((i) => SS.ING_BY[i.id].n).join(', ')) + (h.baked === 2 ? ' (verbrannt!)' : r && r.oven && !h.baked ? ' – muss in den Ofen' : ''); }
   function updateHeldUI() { $('held').textContent = S.held ? '✋ ' + itemName(S.held) : ''; $('held').style.display = S.held ? 'block' : 'none'; }
-  function dropHeld() { if (!S.held) return; const st = nearestStation(); if (st && st.type === 'trash') return; toast('Leg es auf eine Station oder wirf es in den Mülleimer (🗑️).', 2); }
+  function dropHeld() { const h = S.held; if (!h) return;
+    // Teller: letzte Zutat wieder runter (zu viel draufgelegt) – leerer Teller wird weggeräumt
+    if (h.kind === 'dish' && h.items.length) { const x = h.items.pop(); heldMesh(); updateHeldUI(); SND.place(); toast('↩️ ' + (SS.ING_BY[x.id] ? SS.ING_BY[x.id].n : 'Zutat') + ' wieder vom Teller genommen', 1.6); return; }
+    if (h.kind === 'ing' && h.st === 'raw') { const ing = SS.ING_BY[h.id]; const back = ing.price * (SV.up.kuehl ? .7 : 1); SV.money += back; S.todayStats.spent -= back; updateHUD(); setHeld(null); SND.place(); toast('↩️ ' + ing.n + ' zurückgelegt (Geld zurück)', 1.6); return; }
+    setHeld(null); SND.place(); toast('🗑️ Weggeworfen', 1.2); }
   // ================= Stationen =================
   const stationPos = (s) => V(s.x, s.y || 1, s.z);
   const camFwd = () => V(-Math.sin(S.cam.yaw) * Math.cos(S.cam.pitch), Math.sin(S.cam.pitch), -Math.cos(S.cam.yaw) * Math.cos(S.cam.pitch));
-  function lookTarget() { const eye = camera.position, f = camFwd(); let best = null, bs = Math.cos(.42);
-    const test = (p, reach, o) => { const d = p.clone().sub(eye), L = d.length(); if (L > reach || L < .05) return; const c = d.dot(f) / L; const sc = c + (reach - L) * .004; if (c > Math.cos(.42) && sc > bs) { bs = sc; best = o; } };
+  function lookTarget() { const eye = camera.position, f = camFwd(); const CONE = isTouch ? .7 : .42; let best = null, bs = Math.cos(CONE);
+    const test = (p, reach, o) => { const d = p.clone().sub(eye), L = d.length(); if (L > reach || L < .05) return; const c = d.dot(f) / L; const sc = c + (reach - L) * .004; if (c > Math.cos(CONE) && sc > bs) { bs = sc; best = o; } };
     for (const st of W.stations) test(stationPos(st), 2.4, { kind: 'st', s: st });
     if (!S.held) for (const b of BELT.items) test(b.g.position.clone().add(V(0, .08, 0)), 2.3, { kind: 'belt', b });
     for (const c of S.cust) if (c.spot && (c.state === 'wait' || c.state === 'read')) { test(V(c.x, 1.35, c.z), 3.4, { kind: 'cust', c }); test(V(c.x, 1.1, -1.95), 2.6, { kind: 'cust', c }); }
@@ -360,5 +364,5 @@
       holdG.position.set(sw, -.3 + bob * .6, -.62); }
     composer ? composer.render() : renderer.render(scene, camera); }
   updateHUD(); updateHeldUI(); requestAnimationFrame(frame);
-  if (DEBUG) window.SSD = { S, SV, P, W, scene, camera, renderer, startPlay, spawnCustomer, setHeld, useStation, applyQuality, trySeat, serveCust, lookTarget, SPOTS, BELT, beltTake, useStationX: (st) => useStation(st), buy, endDay, get composer() { return composer; } };
+  if (DEBUG) window.SSD = { S, SV, P, W, scene, camera, renderer, startPlay, spawnCustomer, setHeld, useStation, applyQuality, trySeat, serveCust, lookTarget, SPOTS, BELT, beltTake, dropHeld, useStationX: (st) => useStation(st), buy, endDay, get composer() { return composer; } };
 })();
